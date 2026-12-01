@@ -4,3 +4,6 @@ uploads
 # original photo files (already uploaded to Vercel Blob)
 photos
 .vercel
+
+.vercel
+.env*
