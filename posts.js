@@ -42,7 +42,7 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
   //   q=text      text or author search; q=#egg searches tags starting with "egg"
   //   tag=egg     exact hashtag
   //   tags=egg,mama   posts with ANY of these tags, best matches first (Home suggestions)
-  //   user=me     only my posts
+  //   user=me     only my posts;  user=123  someone's posts (their profile)
   //   page=0,1,2… 30 posts per page
   app.get('/posts', wrap(async (req, res) => {
     const where = []
@@ -72,6 +72,10 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     if (req.query.user === 'me' && req.user) {
       where.push('p.user_id = ?')
       params.push(req.user.id)
+    } else if (int(req.query.user)) {
+      // one person's posts (their public profile)
+      where.push('p.user_id = ?')
+      params.push(int(req.query.user))
     }
     const page = Math.max(0, int(req.query.page) || 0)
     const me = req.user ? req.user.id : 0
