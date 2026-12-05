@@ -1,12 +1,3 @@
-// Uploads meal photos to Vercel Blob and attaches them to the meals in the database.
-//
-// 1. Put photos in dinner_api/photos/, named after the meal: egg-fried-rice.jpg
-//    (same names as `node db/check-photos.js` lists; .jpg .jpeg .png .webp all work)
-// 2. Make sure dinner_api/.env has BLOB_READ_WRITE_TOKEN=... (from your Vercel Blob store)
-// 3. Run from dinner_api:
-//      node db/upload-photos.js            upload photos from ./photos (skips meals that already have a Blob photo)
-//      node db/upload-photos.js --replace  also replace meals that already have a Blob photo
-//      node db/upload-photos.js --local    also move photos uploaded earlier to ./uploads (on your PC) to Blob
 const fs = require('fs')
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
@@ -20,7 +11,6 @@ const REPLACE = process.argv.includes('--replace')
 const LOCAL = process.argv.includes('--local')
 const isBlob = (url) => /\.blob\.vercel-storage\.com\//.test(url || '')
 
-// Closest meal name for a misspelled file (edit distance), e.g. "tom-yam-soup" -> "easy-tom-yum-soup"
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
   for (let j = 1; j <= b.length; j++) d[0][j] = j
@@ -45,7 +35,7 @@ async function upload(file, name) {
   const blob = await put(`recipes/${name}${ext}`, fs.readFileSync(file), {
     access: 'public',
     contentType: TYPES[ext],
-    addRandomSuffix: true, // a new link each time, so phones never show an old cached photo
+    addRandomSuffix: true,
   })
   return blob.url
 }
@@ -59,7 +49,6 @@ async function upload(file, name) {
   const bySlug = new Map(meals.filter((m) => m.slug).map((m) => [m.slug, m]))
   let done = 0, skipped = 0, failed = 0
 
-  // Photos from ./photos named after the meal
   const files = fs.existsSync(PHOTOS) ? fs.readdirSync(PHOTOS).filter((f) => TYPES[path.extname(f).toLowerCase()]) : []
   for (const f of files) {
     const slug = path.basename(f, path.extname(f)).toLowerCase()
@@ -87,7 +76,6 @@ async function upload(file, name) {
     }
   }
 
-  // Photos uploaded earlier through the app while the server saved to ./uploads
   if (LOCAL) {
     for (const meal of meals.filter((m) => (m.image_url || '').startsWith('/uploads/'))) {
       const file = path.join(UPLOADS, path.basename(meal.image_url))

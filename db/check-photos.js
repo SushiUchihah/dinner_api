@@ -1,5 +1,3 @@
-// Shows which system meals still need a photo in cookwhat/assets/recipes/.
-// Usage (from dinner_api):  node db/check-photos.js
 const fs = require('fs')
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
@@ -22,7 +20,6 @@ const ASSETS = path.join(__dirname, '..', '..', 'cookwhat', 'assets', 'recipes')
     else if (r.image_url) uploaded++
     else missing.push(`${r.slug}.jpg   (${r.name})`)
   }
-  // Files that don't match any meal (usually a typo in the name, or .jpeg/.png instead of .jpg)
   const slugs = new Set(rows.map((r) => `${r.slug}.jpg`))
   const unknown = [...files].filter((f) => !slugs.has(f))
 

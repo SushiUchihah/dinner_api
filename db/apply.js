@@ -1,5 +1,3 @@
-// Runs a .sql file against the DATABASE_URL in .env, one statement at a time, on one connection.
-// Usage: node db/apply.js db/001_smart_match.sql
 const fs = require('fs')
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })

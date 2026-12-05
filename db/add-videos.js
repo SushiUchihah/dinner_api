@@ -1,15 +1,3 @@
-// Attaches YouTube videos to meals in bulk from dinner_api/videos.csv.
-//
-//   node db/add-videos.js --template   create videos.csv listing every meal (won't overwrite an existing one)
-//   node db/add-videos.js              check all links and save them
-//   node db/add-videos.js --check      only check the file, change nothing
-//
-// videos.csv (open with Excel or Notepad), one meal per line:
-//   meal,youtube_link,meal_name
-//   egg-fried-rice,https://youtu.be/xxxxxxxxxxx,Egg Fried Rice
-// - "meal" is the meal's short name (same as the photo names). meal_name is only there to help you read it.
-// - Leave youtube_link empty to keep the meal as it is. Write REMOVE to delete a meal's video.
-// - Lines starting with # are ignored.
 const fs = require('fs')
 const path = require('path')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
@@ -18,12 +6,10 @@ const mysql = require('mysql2/promise')
 const FILE = process.env.VIDEOS_CSV || path.join(__dirname, '..', 'videos.csv')
 const CHECK_ONLY = process.argv.includes('--check')
 
-// Same rule as the server: only YouTube video links
 const isYoutube = (url) =>
   /^https?:\/\/(www\.|m\.)?(youtube\.com\/(watch\?.*v=|shorts\/|embed\/|live\/)|youtu\.be\/)[\w-]{11}/.test(url) &&
   url.length <= 500
 
-// Closest meal name for a typo, e.g. "egg-fryed-rice" -> "egg-fried-rice"
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
   for (let j = 1; j <= b.length; j++) d[0][j] = j
@@ -41,7 +27,6 @@ function closest(name, slugs) {
   return bestD <= Math.max(5, name.length / 2) ? best : null
 }
 
-// Splits one CSV line (handles "quoted, values" that Excel may write)
 function cells(line) {
   const out = []
   let cur = '', quoted = false
@@ -92,7 +77,7 @@ function cells(line) {
       const [slugRaw, linkRaw] = cells(line)
       const slug = (slugRaw || '').toLowerCase()
       const link = (linkRaw || '').trim()
-      if (slug === 'meal') continue // header
+      if (slug === 'meal') continue
       const where = `line ${n + 1} (${slug || 'empty'})`
       const meal = bySlug.get(slug)
       if (!meal) {

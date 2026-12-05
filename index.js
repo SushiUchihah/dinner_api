@@ -14,23 +14,19 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-// TiDB Cloud closes connections that sit idle. Without these settings the pool keeps
-// dead connections and the next query hangs or fails with ECONNRESET.
 const pool = mysql
   .createPool({
     uri: process.env.DATABASE_URL,
     connectionLimit: 5,
     maxIdle: 2,
-    idleTimeout: 60 * 1000, // close our idle connections after 1 min, before TiDB drops them
+    idleTimeout: 60 * 1000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 10 * 1000,
     connectTimeout: 10 * 1000,
-    timezone: 'Z', // TiDB stores DATETIME in UTC; without this, times came back 7 hours off
+    timezone: 'Z',
   })
   .promise()
 
-// Retry once when the connection was already dead (the pool then opens a fresh one)
-// (a stuck connection never answers, so each query also gets a 10 s time limit)
 const RETRY_CODES = ['ECONNRESET', 'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_SEQUENCE_TIMEOUT', 'EPIPE', 'ETIMEDOUT']
 const db = {
   async query(sql, params) {
@@ -51,9 +47,6 @@ const wrap = (fn) => (req, res) =>
     res.status(500).json({ error: 'Server error' })
   })
 
-// ---------- Login tokens ----------
-// /login returns a signed token. The app sends it back as "Authorization: Bearer <token>".
-// Who you are comes from the token, never from a user_id in the request body.
 const JWT_SECRET = process.env.JWT_SECRET
 if (!JWT_SECRET) throw new Error('JWT_SECRET is missing in .env (or in Vercel environment variables)')
 
@@ -61,9 +54,8 @@ app.use((req, res, next) => {
   const h = req.headers.authorization || ''
   if (h.startsWith('Bearer ')) {
     try {
-      req.user = jwt.verify(h.slice(7), JWT_SECRET) // { id, role }
+      req.user = jwt.verify(h.slice(7), JWT_SECRET)
     } catch {
-      // expired or fake token: treated as not logged in
     }
   }
   next()
@@ -72,7 +64,6 @@ app.use((req, res, next) => {
 const requireUser = (req, res, next) =>
   req.user ? next() : res.status(401).json({ error: 'Please log in again' })
 
-// Role is checked in the database, so a removed admin loses access at once
 async function isAdmin(userId) {
   const [rows] = await db.query('SELECT role FROM users WHERE id = ?', [userId])
   return rows.length > 0 && rows[0].role === 'admin'
@@ -83,12 +74,6 @@ const requireAdmin = async (req, res, next) => {
   next()
 }
 
-// ---------- Recipe helpers ----------
-// Adds to each recipe:
-//   items      [{ ingredient_id, name, role: main|required|optional, swap_group, substitute, is_seasoning }]
-//   categories ['Egg', 'Tomato']
-//   ingredients 'egg,tomato,...'  (plain list, kept for older screens)
-//   like_count, liked  ❤️ likes (stored in favorites; liked = by the logged-in user)
 async function withDetails(rows, userId = 0) {
   if (rows.length === 0) return rows
   const ids = rows.map((r) => r.id)
@@ -121,7 +106,7 @@ async function withDetails(rows, userId = 0) {
     r.like_count = lk ? Number(lk.n) : 0
     r.liked = lk ? Number(lk.mine) === 1 : false
     const rt = ratingOf.get(r.id)
-    r.avg_rating = rt ? Number(rt.avg_rating) : null // e.g. 4.5, null = no ratings yet
+    r.avg_rating = rt ? Number(rt.avg_rating) : null
     r.rating_count = rt ? Number(rt.rating_count) : 0
     r.items = items
       .filter((x) => x.recipe_id === r.id)
@@ -139,7 +124,6 @@ async function withDetails(rows, userId = 0) {
   return rows
 }
 
-// Saves a user recipe's ingredients. The one matching main_ingredient becomes 'main'.
 async function saveItems(recipeId, r) {
   const [ings] = await db.query('SELECT id, name FROM ingredients WHERE id IN (?)', [r.ids])
   if (ings.length === 0) return false
@@ -151,8 +135,6 @@ async function saveItems(recipeId, r) {
   return true
 }
 
-// Accepts YouTube links (youtube.com/watch?v=, youtu.be/, /shorts/, /embed/, m.youtube.com).
-// Returns '' for empty, the cleaned link if valid, or null if it's not a YouTube video link.
 function cleanVideo(v) {
   const url = String(v || '').trim()
   if (!url) return ''
@@ -185,10 +167,6 @@ function cleanRecipe(b) {
   }
 }
 
-// ---------- Photo storage ----------
-// On Vercel (BLOB_READ_WRITE_TOKEN is set): saves to Vercel Blob, returns a full https:// link.
-// On your PC (no token): saves to ./uploads, returns /uploads/abc.jpg (the app adds the server address).
-// Vercel has no permanent disk, so the ./uploads fallback must never be used there.
 const USE_BLOB = !!process.env.BLOB_READ_WRITE_TOKEN
 const UPLOAD_DIR = path.join(__dirname, 'uploads')
 if (!USE_BLOB && !process.env.VERCEL) {
@@ -196,7 +174,6 @@ if (!USE_BLOB && !process.env.VERCEL) {
   app.use('/uploads', express.static(UPLOAD_DIR))
 }
 
-// Deletes a stored photo file. Links to other websites are left alone.
 async function deletePhotoFile(url) {
   try {
     if (!url) return
@@ -207,7 +184,6 @@ async function deletePhotoFile(url) {
   }
 }
 
-// Deletes a recipe with everything that points to it. Returns false if it doesn't exist.
 async function deleteRecipe(id) {
   const [rows] = await db.query('SELECT image_url FROM recipes WHERE id = ?', [id])
   if (rows.length === 0) return false
@@ -220,7 +196,6 @@ async function deleteRecipe(id) {
   return true
 }
 
-// A user may change a recipe if they posted it, or if they are an admin
 async function canChange(req, recipeId) {
   const [rows] = await db.query('SELECT created_by FROM recipes WHERE id = ?', [recipeId])
   if (rows.length === 0) return 'missing'
@@ -229,20 +204,16 @@ async function canChange(req, recipeId) {
 
 app.get('/', (req, res) => res.send('Dinner API is running'))
 
-// ---------- Ingredients ----------
 app.get('/ingredients', wrap(async (req, res) => {
   const [rows] = await db.query('SELECT * FROM ingredients ORDER BY category, name')
   res.json(rows)
 }))
 
-// ---------- Categories ----------
 app.get('/categories', wrap(async (req, res) => {
   const [rows] = await db.query('SELECT * FROM categories ORDER BY sort_order, name')
   res.json(rows)
 }))
 
-// ---------- Recipes (CRUD) ----------
-// ?source=system|user   ?liked=me (the meals I ❤️, needs login)
 app.get('/recipes', wrap(async (req, res) => {
   const { source } = req.query
   const where = []
@@ -269,7 +240,6 @@ app.get('/recipes/:id', wrap(async (req, res) => {
   res.json((await withDetails(rows, req.user ? req.user.id : 0))[0])
 }))
 
-// ❤️ Like / unlike a meal (toggle). One like per account; liked meals show in Favorites.
 app.post('/recipes/:id/like', requireUser, wrap(async (req, res) => {
   const id = parseInt(req.params.id)
   const [exists] = await db.query('SELECT id FROM recipes WHERE id = ?', [id])
@@ -282,7 +252,6 @@ app.post('/recipes/:id/like', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok', liked: !removed.affectedRows, like_count: Number(c.n) })
 }))
 
-// Normal users post to Explore (source = 'user'), as themselves
 app.post('/recipes', requireUser, wrap(async (req, res) => {
   const r = cleanRecipe(req.body)
   if (!r) return res.status(400).json({ error: 'Invalid data' })
@@ -324,7 +293,6 @@ app.delete('/recipes', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok' })
 }))
 
-// ---------- Users ----------
 app.post('/register', wrap(async (req, res) => {
   const { fname, lname, username, password } = req.body
   if (!fname || !lname || !username || !password || String(password).length < 6) {
@@ -333,7 +301,6 @@ app.post('/register', wrap(async (req, res) => {
   const [exists] = await db.query('SELECT id FROM users WHERE username = ?', [username])
   if (exists.length > 0) return res.status(409).json({ error: 'Username already used' })
   const hash = await bcrypt.hash(String(password), 10)
-  // role is always 'user' here; only an admin can make another admin
   const [result] = await db.query(
     'INSERT INTO users (fname, lname, username, password, avatar, role) VALUES (?, ?, ?, ?, ?, \'user\')',
     [fname, lname, username, hash, req.body.avatar || '']
@@ -352,7 +319,6 @@ app.post('/login', wrap(async (req, res) => {
   res.json({ status: 'ok', user, token })
 }))
 
-// Edit your own profile
 app.put('/users', requireUser, wrap(async (req, res) => {
   if (!req.body.fname || !req.body.lname) return res.status(400).json({ error: 'Invalid data' })
   await db.query('UPDATE users SET fname=?, lname=?, avatar=? WHERE id=?', [
@@ -361,8 +327,6 @@ app.put('/users', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok' })
 }))
 
-// ---------- Ratings & comments ----------
-// Anyone can read. Logged-in users rate 1-5 with an optional comment; one review per meal (editable).
 app.get('/recipes/:id/reviews', wrap(async (req, res) => {
   const [rows] = await db.query(
     `SELECT v.id, v.user_id, v.rating, v.comment, v.created_at, v.updated_at,
@@ -389,7 +353,6 @@ app.post('/recipes/:id/reviews', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok' })
 }))
 
-// Your own review, or any review if you are an admin
 app.delete('/reviews/:id', requireUser, wrap(async (req, res) => {
   const [rows] = await db.query('SELECT user_id FROM reviews WHERE id = ?', [req.params.id])
   if (!rows.length) return res.status(404).json({ error: 'Not found' })
@@ -400,7 +363,6 @@ app.delete('/reviews/:id', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok' })
 }))
 
-// ---------- Favorites (your own) ----------
 app.get('/favorites', requireUser, wrap(async (req, res) => {
   const [rows] = await db.query('SELECT recipe_id FROM favorites WHERE user_id = ?', [req.user.id])
   res.json(rows.map((r) => r.recipe_id))
@@ -420,11 +382,9 @@ app.delete('/favorites', requireUser, wrap(async (req, res) => {
   res.json({ status: 'ok' })
 }))
 
-// ---------- Photo upload ----------
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp']
 const upload = multer({
   storage: multer.memoryStorage(),
-  // Vercel rejects request bodies over 4.5 MB; the app already resizes photos to ~200-500 KB
   limits: { fileSize: 4 * 1024 * 1024 },
   fileFilter: (req, file, cb) =>
     cb(null, file.mimetype.startsWith('image/') ||
@@ -450,24 +410,19 @@ app.post('/upload', requireUser, upload.single('photo'), wrap(async (req, res) =
   res.json({ status: 'ok', url: '/uploads/' + name })
 }))
 
-// ---------- Explore posts ----------
 const { deletePost } = require('./posts')(app, { db, wrap, requireUser, isAdmin, deletePhotoFile })
 
-// ---------- Admin ----------
 require('./admin')(app, { db, wrap, requireAdmin, withDetails, deletePhotoFile, deleteRecipe, deletePost, cleanVideo })
 
-// Turns errors (e.g. photo too big) into JSON instead of an HTML error page
 app.use((err, req, res, next) => {
   console.error(err.message)
   res.status(err instanceof multer.MulterError ? 400 : 500).json({ error: err.message })
 })
 
-// On your PC (node index.js) start a server. On Vercel the exported app is used instead.
 if (require.main === module) {
   app.listen(process.env.PORT || 3000, () => {
     console.log('Server listening on port ' + (process.env.PORT || 3000))
   })
 }
 
-// export the app for vercel serverless functions
 module.exports = app

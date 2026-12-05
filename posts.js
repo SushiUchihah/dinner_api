@@ -1,10 +1,6 @@
-// Explore: social posts with #hashtags, likes and comments.
-// Anyone can read. Logged-in users post/like/comment. Owners (or admins) edit/delete.
 
-// #hashtags in any language (Thai too), lowercase, without '#', max 20 per post
 function findTags(text) {
   const tags = new Set()
-  // \p{M} keeps Thai vowel/tone marks (ไข่ not ไข)
   for (const m of String(text || '').matchAll(/#([\p{L}\p{M}\p{N}_]+)/gu)) {
     const t = m[1].toLowerCase().slice(0, 50)
     if (t) tags.add(t)
@@ -38,12 +34,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     return { body, image }
   }
 
-  // Feed. Filters (all optional):
-  //   q=text      text or author search; q=#egg searches tags starting with "egg"
-  //   tag=egg     exact hashtag
-  //   tags=egg,mama   posts with ANY of these tags, best matches first (Home suggestions)
-  //   user=me     only my posts;  user=123  someone's posts (their profile)
-  //   page=0,1,2… 30 posts per page
   app.get('/posts', wrap(async (req, res) => {
     const where = []
     const params = []
@@ -73,7 +63,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
       where.push('p.user_id = ?')
       params.push(req.user.id)
     } else if (int(req.query.user)) {
-      // one person's posts (their public profile)
       where.push('p.user_id = ?')
       params.push(int(req.query.user))
     }
@@ -104,7 +93,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     res.json(rows)
   }))
 
-  // Popular hashtags (for suggestions in the post composer and Explore)
   app.get('/posts/tags', wrap(async (req, res) => {
     const [rows] = await db.query(
       'SELECT tag, COUNT(*) AS posts FROM post_tags GROUP BY tag ORDER BY posts DESC, tag LIMIT 30'
@@ -156,7 +144,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     res.json({ status: 'ok' })
   }))
 
-  // Like / unlike (toggle)
   app.post('/posts/:id/like', requireUser, wrap(async (req, res) => {
     const id = int(req.params.id)
     const [exists] = await db.query('SELECT id FROM posts WHERE id = ?', [id])
@@ -169,7 +156,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     res.json({ status: 'ok', liked: !removed.affectedRows, like_count: Number(c.n) })
   }))
 
-  // Comments
   app.get('/posts/:id/comments', wrap(async (req, res) => {
     const [rows] = await db.query(
       `SELECT c.id, c.user_id, c.body, c.created_at, c.updated_at, CONCAT(u.fname, ' ', LEFT(u.lname, 1), '.') AS author
@@ -193,7 +179,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     res.json({ status: 'ok', id: result.insertId })
   }))
 
-  // Only the writer can edit their comment
   app.put('/post-comments/:id', requireUser, wrap(async (req, res) => {
     const body = String(req.body.body || '').trim()
     if (!body) return res.status(400).json({ error: 'Write a comment first' })
@@ -205,7 +190,6 @@ module.exports = function postRoutes(app, { db, wrap, requireUser, isAdmin, dele
     res.json({ status: 'ok' })
   }))
 
-  // The comment's writer, the post's owner, or an admin can remove a comment
   app.delete('/post-comments/:id', requireUser, wrap(async (req, res) => {
     const [rows] = await db.query(
       'SELECT c.user_id, p.user_id AS post_owner FROM post_comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?',

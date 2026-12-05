@@ -1,18 +1,4 @@
-// CookWhat seed data. Edit this file, then run:
-//   node db/build-seed.js        -> writes db/seed.sql
-//   node db/apply.js db/seed.sql -> loads it into TiDB (or run seed.sql in DBeaver)
-//
-// Recipe fields:
-//   cats    categories it shows up under (must exist in `categories`)
-//   main    what the dish is about
-//   need    required, not the star
-//   any     swap groups: [['chicken','pork']] = "any one of these"
-//   opt     optional extras
-//   season  seasonings, asked when the student opens the meal:
-//             'req' = needed, 'opt' = can skip, any other text = what to use instead
-//   steps   one action per line. Put ONE time per step ("Fry 3 minutes") so the app can show a timer
 
-// [name, category, aliases, typeOf]  typeOf = family it belongs to ("chicken breast" is a type of "chicken")
 const foods = [
   ['egg', 'egg', 'eggs'],
   ['instant noodles', 'grain', 'noodle,noodles,mama,ramen,instant noodle,cup noodles'],
@@ -57,7 +43,6 @@ const foods = [
   ['strawberry jam', 'spread', 'jam,jelly'],
 ]
 
-// Seasonings: never typed by the student, asked about when they open a meal
 const seasonings = [
   ['salt', 'seasoning', ''],
   ['pepper', 'seasoning', 'black pepper,white pepper'],
@@ -79,7 +64,6 @@ const categories = [
 ]
 
 const recipes = [
-  // ---------- Chicken ----------
   { name: 'Garlic Pepper Chicken', min: 15, diff: 'Easy', cats: ['Chicken'],
     main: ['chicken'], need: ['garlic'], opt: ['spring onion', 'rice'],
     season: { 'cooking oil': 'req', pepper: 'req', 'soy sauce': 'fish sauce' },
@@ -137,7 +121,6 @@ const recipes = [
       'Spread mayonnaise, add lettuce, tomato, chicken and cheese. Close, press and cut in half.',
     ] },
 
-  // ---------- Noodles ----------
   { name: 'Upgraded Instant Noodles', min: 8, diff: 'Easy', cats: ['Noodles', 'Egg'],
     main: ['instant noodles'], need: ['egg'], opt: ['spring onion', 'cabbage'], season: {},
     steps: [
@@ -198,7 +181,6 @@ const recipes = [
       'Stir in the seasoning packet and pepper. Top with spring onion.',
     ] },
 
-  // ---------- Morning glory ----------
   { name: 'Stir-fried Morning Glory', min: 7, diff: 'Easy', cats: ['Morning Glory'],
     main: ['morning glory'], need: ['garlic'], opt: ['chili', 'rice'],
     season: { 'cooking oil': 'req', 'oyster sauce': 'soy sauce', sugar: 'opt' },
@@ -233,7 +215,6 @@ const recipes = [
       'Put the eggs back, mix 30 seconds and serve.',
     ] },
 
-  // ---------- Sandwich ----------
   { name: 'Tuna Mayo Sandwich', min: 5, diff: 'Easy', cats: ['Sandwich', 'Tuna', 'Bread'],
     main: ['tuna'], need: ['bread'], opt: ['onion', 'lettuce', 'cucumber', 'corn'],
     season: { mayonnaise: 'req', pepper: 'opt' },
@@ -283,7 +264,6 @@ const recipes = [
       'Add sausage, cheese and thin onion slices. Squeeze ketchup and mayonnaise on top and close.',
     ] },
 
-  // ---------- Egg ----------
   { name: 'Onion Omelette', min: 10, diff: 'Easy', cats: ['Egg'],
     main: ['egg'], need: ['onion'], opt: ['rice'],
     season: { 'cooking oil': 'req', 'fish sauce': 'soy sauce or salt' },
@@ -360,7 +340,6 @@ const recipes = [
       'Add a little ketchup or soy sauce, toss and serve with rice.',
     ] },
 
-  // ---------- Tomato ----------
   { name: 'Easy Tomato Pasta', min: 20, diff: 'Easy', cats: ['Tomato'],
     main: ['tomato'], need: ['pasta', 'garlic'], opt: ['onion', 'cheese', 'sausage'],
     season: { 'cooking oil': 'req', salt: 'req', ketchup: 'opt', sugar: 'opt', pepper: 'opt' },
@@ -384,7 +363,6 @@ const recipes = [
       'Top with spring onion and pepper.',
     ] },
 
-  // ---------- Potato ----------
   { name: 'Microwave Cheesy Potato', min: 10, diff: 'Easy', cats: ['Potato'],
     main: ['potato'], opt: ['cheese', 'butter', 'ham', 'corn'],
     season: { salt: 'req', pepper: 'opt', mayonnaise: 'opt' },
@@ -419,7 +397,6 @@ const recipes = [
       'Season with salt and pepper.',
     ] },
 
-  // ---------- Tom Yum ----------
   { name: 'Easy Tom Yum Soup', min: 15, diff: 'Easy', cats: ['Tom Yum'],
     any: [['shrimp', 'chicken', 'pork']], need: ['mushroom'], opt: ['tomato', 'lime', 'chili', 'onion'],
     season: { 'tom yum paste': 'the seasoning packet from tom yum instant noodles', 'fish sauce': 'salt', sugar: 'opt' },
@@ -443,7 +420,6 @@ const recipes = [
       'Add a little fish sauce if needed and squeeze lime on top.',
     ] },
 
-  // ---------- Beef ----------
   { name: 'Beef Rice Bowl', min: 15, diff: 'Easy', cats: ['Beef', 'Rice'],
     main: ['beef'], need: ['rice', 'onion'], opt: ['egg', 'spring onion'],
     season: { 'cooking oil': 'req', 'soy sauce': 'req', sugar: 'req', 'sesame oil': 'opt' },
@@ -467,7 +443,6 @@ const recipes = [
       'Add 1 tsp oyster sauce and a splash of water, toss 30 seconds. Eat with rice.',
     ] },
 
-  // ---------- Pork ----------
   { name: 'Basil Pork Stir-fry', min: 15, diff: 'Medium', cats: ['Pork', 'Rice'],
     main: ['pork'], need: ['basil', 'garlic'], opt: ['chili', 'egg', 'rice'],
     season: { 'cooking oil': 'req', 'soy sauce': 'req', 'oyster sauce': 'opt', sugar: 'opt' },
@@ -501,7 +476,6 @@ const recipes = [
       'Add the sauce (and onion) and cook 1 minute until glossy. Top with spring onion, eat with rice.',
     ] },
 
-  // ---------- Rice ----------
   { name: 'Egg Fried Rice', min: 10, diff: 'Easy', cats: ['Rice', 'Egg'],
     main: ['rice'], need: ['egg'], opt: ['spring onion', 'onion'],
     season: { 'cooking oil': 'req', 'soy sauce': 'fish sauce or a pinch of salt', pepper: 'opt' },
@@ -557,7 +531,6 @@ const recipes = [
       'Add 1 tbsp soy sauce (or a pinch of salt) and mix well. Ketchup on top if you like.',
     ] },
 
-  // ---------- Tuna ----------
   { name: 'Spicy Tuna Salad', min: 5, diff: 'Easy', cats: ['Tuna'],
     main: ['tuna'], need: ['onion'], opt: ['chili', 'lime', 'cucumber', 'tomato', 'rice'],
     season: { 'fish sauce': 'soy sauce or salt', sugar: 'opt' },
@@ -579,7 +552,6 @@ const recipes = [
       'Press into a ball or triangle, firm but not too hard. Wrap in cling film to take it out.',
     ] },
 
-  // ---------- Bread ----------
   { name: 'Butter Sugar Toast', min: 5, diff: 'Easy', cats: ['Bread'],
     main: ['bread'], need: ['butter'], season: { sugar: 'req' },
     steps: [
@@ -612,7 +584,6 @@ const recipes = [
       'Toast in a pan on medium-low heat with a lid on for 3 minutes, until the bottom is crispy and the cheese melts.',
     ] },
 
-  // ---------- Sausage ----------
   { name: 'Grilled Sausage with Chili Sauce', min: 8, diff: 'Easy', cats: ['Sausage'],
     main: ['sausage'], opt: ['cucumber', 'rice'],
     season: { 'chili sauce': 'ketchup', 'cooking oil': 'opt' },

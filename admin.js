@@ -1,5 +1,3 @@
-// Admin-only API: search, add, edit and delete everything.
-// Every route here is behind requireAdmin (checked against the database on each request).
 const bcrypt = require('bcryptjs')
 
 const ROLES = ['main', 'required', 'optional']
@@ -10,7 +8,6 @@ const int = (v) => (Number.isInteger(Number(v)) ? Number(v) : null)
 module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails, deletePhotoFile, deleteRecipe, deletePost, cleanVideo }) {
   const r = (method, path, fn) => app[method]('/admin' + path, requireAdmin, wrap(fn))
 
-  // ---------------- Meals (recipes) ----------------
   function cleanMeal(b) {
     const name = String(b.name || '').trim()
     const steps = String(b.steps || '').trim()
@@ -60,7 +57,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
         m.categoryIds.map((c) => [id, c]),
       ])
     }
-    // main_ingredient = first main ingredient (used by the user recipe form)
     await db.query(
       `UPDATE recipes SET main_ingredient = (
          SELECT CONCAT(UPPER(LEFT(i.name, 1)), SUBSTRING(i.name, 2)) FROM recipe_ingredients ri
@@ -115,13 +111,12 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json({ status: 'ok' })
   })
 
-  // ---------------- Ingredients ----------------
   function cleanIngredient(b) {
     const name = String(b.name || '').trim().toLowerCase()
     if (!name || name.length > 100) return 'Name is required'
     return {
       name,
-      parent: int(b.parent_id) || null, // "type of" family, e.g. chicken breast -> chicken
+      parent: int(b.parent_id) || null,
       category: String(b.category || '').trim().toLowerCase().slice(0, 50) || 'other',
       staple: b.is_staple === true || b.is_staple === 1 || b.is_staple === '1' ? 1 : 0,
       aliases: String(b.aliases || '')
@@ -141,7 +136,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json(rows)
   })
 
-  // Families are one level deep: "chicken breast" -> "chicken", never "breast" -> "chicken breast" -> "chicken"
   async function checkParent(id, parent) {
     if (!parent) return null
     if (parent === id) return 'An ingredient cannot be a type of itself'
@@ -185,7 +179,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json({ status: 'ok' })
   })
 
-  // Also removes it from every meal that uses it (its types become normal ingredients)
   r('delete', '/ingredients/:id', async (req, res) => {
     const id = int(req.params.id)
     await db.query('UPDATE ingredients SET parent_id = NULL WHERE parent_id = ?', [id])
@@ -195,7 +188,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json({ status: 'ok', removed_from_meals: used.affectedRows })
   })
 
-  // ---------------- Categories ----------------
   r('get', '/categories', async (req, res) => {
     const [rows] = await db.query(
       `SELECT c.*, COUNT(rc.recipe_id) AS meals FROM categories c
@@ -231,7 +223,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json({ status: 'ok' })
   })
 
-  // ---------------- Users ----------------
   r('get', '/users', async (req, res) => {
     const [rows] = await db.query(
       `SELECT u.id, u.fname, u.lname, u.username, u.role, u.avatar,
@@ -274,7 +265,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
   r('post', '/users', (req, res) => saveUser(req, res, null))
   r('put', '/users/:id', (req, res) => saveUser(req, res, int(req.params.id)))
 
-  // Deletes the user, their posts (with photos) and their favorites
   r('delete', '/users/:id', async (req, res) => {
     const id = int(req.params.id)
     if (id === req.user.id) return res.status(400).json({ error: 'You cannot delete your own account here' })
@@ -291,7 +281,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json({ status: 'ok', deleted_posts: posts.length })
   })
 
-  // ---------------- Photos ----------------
   r('get', '/photos', async (req, res) => {
     const [rows] = await db.query(
       `SELECT r.id, r.name, r.image_url, r.source, CONCAT(u.fname, ' ', u.lname) AS author
@@ -303,7 +292,6 @@ module.exports = function adminRoutes(app, { db, wrap, requireAdmin, withDetails
     res.json(rows)
   })
 
-  // Removes a meal's photo (deletes the stored file too)
   r('delete', '/photos/:recipeId', async (req, res) => {
     const id = int(req.params.recipeId)
     const [rows] = await db.query('SELECT image_url FROM recipes WHERE id = ?', [id])
