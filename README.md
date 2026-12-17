@@ -122,6 +122,7 @@ Schema changes are numbered files in `db/`:
 
 | File | Content |
 |---|---|
+| `000_base_schema.sql` | Core tables: users, ingredients, recipes, recipe_ingredients, favorites |
 | `001_smart_match.sql` | Ingredient aliases and roles, swap groups, substitutes, categories |
 | `002_admin.sql` | Initial administrator role assignment |
 | `003_video.sql` | Meal video links |
@@ -160,9 +161,10 @@ JWT_SECRET=a-long-random-string
 
 ### Database
 
-Apply the migrations in order, then load the starter meals:
+Apply the base schema and the migrations in order, then load the starter meals:
 
 ```bash
+node db/apply.js db/000_base_schema.sql
 node db/apply.js db/001_smart_match.sql
 # repeat for 002 to 007
 npm run seed
